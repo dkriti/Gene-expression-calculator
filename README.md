@@ -1,7 +1,7 @@
 <b><header> Differentially Expressed Gene Calculator </header></b>
 
 A simple, client-side web tool to quickly calculate the number of significantly differentially expressed (DE) genes from a CSV file.
-</n>
+
 
 <b> Features </b>
 
