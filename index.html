@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DE Gene Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-gray-800 p-6">
+
+    <div class="max-w-3xl mx-auto bg-white shadow-xl rounded-lg p-8">
+        <h1 class="text-2xl font-bold mb-2 text-indigo-700">Differentially Expressed Gene Calculator</h1>
+        <p class="text-gray-600 mb-6">Upload your <code>Volcano_T6_L_vs_T0_L_sch.csv</code> file to calculate significant genes (|log2FC| > 0 and padj < 0.05).</p>
+
+        <!-- File Input -->
+        <div class="mb-8">
+            <label class="block mb-2 text-sm font-medium text-gray-700" for="file_input">Upload CSV File</label>
+            <input 
+                class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none focus:border-indigo-500 p-2" 
+                id="file_input" 
+                type="file" 
+                accept=".csv">
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="hidden space-y-6">
+            
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-500">
+                    <p class="text-sm text-blue-600 font-semibold">Total Significant</p>
+                    <p class="text-3xl font-bold text-gray-800" id="count-total">-</p>
+                </div>
+                <div class="bg-red-50 p-4 rounded-lg border-l-4 border-red-500">
+                    <p class="text-sm text-red-600 font-semibold">Up-Regulated</p>
+                    <p class="text-3xl font-bold text-gray-800" id="count-up">-</p>
+                    <p class="text-xs text-red-400 mt-1">log2FC > 0</p>
+                </div>
+                <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-500">
+                    <p class="text-sm text-green-600 font-semibold">Down-Regulated</p>
+                    <p class="text-3xl font-bold text-gray-800" id="count-down">-</p>
+                    <p class="text-xs text-green-400 mt-1">log2FC < 0</p>
+                </div>
+            </div>
+
+            <!-- Details -->
+            <div class="bg-gray-100 p-4 rounded text-sm">
+                <p><strong>Total Genes Processed:</strong> <span id="count-processed">0</span></p>
+                <p><strong>Criteria:</strong> adjusted p-value < 0.05 AND |log2FoldChange| > 0</p>
+            </div>
+            
+            <div id="error-msg" class="hidden text-red-600 font-bold mt-4"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('file_input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                processCSV(text);
+            };
+            reader.readAsText(file);
+        });
+
+        function processCSV(csvText) {
+            const lines = csvText.split(/\r\n|\n/);
+            
+            // Basic CSV parser to handle quotes
+            const parseLine = (line) => {
+                const result = [];
+                let startValueIndex = 0;
+                let inQuotes = false;
+                for (let i = 0; i < line.length; i++) {
+                    if (line[i] === '"') {
+                        inQuotes = !inQuotes;
+                    } else if (line[i] === ',' && !inQuotes) {
+                        result.push(line.substring(startValueIndex, i).replace(/^"|"$/g, '').trim());
+                        startValueIndex = i + 1;
+                    }
+                }
+                result.push(line.substring(startValueIndex).replace(/^"|"$/g, '').trim());
+                return result;
+            };
+
+            // Get Header indices
+            const header = parseLine(lines[0]);
+            const log2Idx = header.indexOf('log2FoldChange');
+            const padjIdx = header.indexOf('padj');
+
+            if (log2Idx === -1 || padjIdx === -1) {
+                document.getElementById('error-msg').innerText = "Error: Could not find 'log2FoldChange' or 'padj' columns.";
+                document.getElementById('error-msg').classList.remove('hidden');
+                return;
+            }
+
+            let totalSig = 0;
+            let upReg = 0;
+            let downReg = 0;
+            let processed = 0;
+
+            // Process rows
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue; // Skip empty lines
+                
+                const row = parseLine(lines[i]);
+                if (row.length < header.length) continue;
+
+                const log2FC = parseFloat(row[log2Idx]);
+                const padj = parseFloat(row[padjIdx]);
+
+                processed++;
+
+                // Check for valid numbers
+                if (!isNaN(log2FC) && !isNaN(padj)) {
+                    // Criteria: padj < 0.05 AND |log2FC| > 0
+                    if (padj < 0.05 && Math.abs(log2FC) > 0) {
+                        totalSig++;
+                        if (log2FC > 0) {
+                            upReg++;
+                        } else {
+                            downReg++;
+                        }
+                    }
+                }
+            }
+
+            // Update UI
+            document.getElementById('count-total').innerText = totalSig;
+            document.getElementById('count-up').innerText = upReg;
+            document.getElementById('count-down').innerText = downReg;
+            document.getElementById('count-processed').innerText = processed;
+            
+            document.getElementById('results').classList.remove('hidden');
+            document.getElementById('error-msg').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
